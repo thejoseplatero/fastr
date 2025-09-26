@@ -1,0 +1,98 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Task {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+
+  // Scoring factors
+  urgency     Int      @default(5) // 1-10 scale
+  impact      Int      @default(5) // 1-10 scale
+  effort      Int      @default(5) // 1-10 scale (hours estimate)
+  energy      String   @default("DEEP") // DEEP, SHALLOW, CREATIVE, ADMINISTRATIVE
+
+  // Calculated fields
+  priority    Float    @default(0) // Calculated priority score
+  confidence  Float    @default(1) // How confident we are in the scoring (0-1)
+
+  // Metadata
+  status      String   @default("ACTIVE") // ACTIVE, COMPLETED, CANCELLED, ON_HOLD
+  dueDate     DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  completedAt DateTime?
+
+  // Planning
+  plannedDate     DateTime?
+  plannedDuration Int? // minutes
+  actualDuration  Int? // minutes
+
+  // Relationships
+  goalId      String?
+  goal        Goal?    @relation(fields: [goalId], references: [id])
+  plans       PlanTask[]
+
+  @@map("tasks")
+}
+
+model Goal {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  targetDate  DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relationships
+  tasks       Task[]
+
+  @@map("goals")
+}
+
+model Plan {
+  id          String   @id @default(cuid())
+  name        String   // e.g., "Week of Sept 26, 2024"
+  startDate   DateTime
+  endDate     DateTime
+
+  // Capacity in minutes per day
+  deepWorkCapacity      Int @default(240)    // 4 hours
+  shallowWorkCapacity   Int @default(240)    // 4 hours
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relationships
+  tasks       PlanTask[]
+
+  @@map("plans")
+}
+
+model PlanTask {
+  id       String @id @default(cuid())
+
+  // Relationships
+  planId   String
+  plan     Plan   @relation(fields: [planId], references: [id], onDelete: Cascade)
+  taskId   String
+  task     Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  // Planning details
+  scheduledDate DateTime
+  scheduledStart DateTime
+  duration      Int // minutes
+  reasoning     String? // Why this task is scheduled at this time
+
+  @@unique([planId, taskId])
+  @@map("plan_tasks")
+}
